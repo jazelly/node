@@ -25,7 +25,7 @@ async function runAndKill(file, expectedTestName) {
   assert(stdout.includes(`Interrupted while running: ${expectedTestName}`),
          `Expected output to contain interrupted test name`);
   assert.strictEqual(signal, null);
-  assert.strictEqual(code, 1);
+  assert.strictEqual(code, 130);
 }
 
 if (process.argv[2] === 'child') {
