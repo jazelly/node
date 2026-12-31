@@ -3729,7 +3729,14 @@ added: v12.9.0
 
 * Type: {number}
 
-The number of buffered bytes.
+The amount of data buffered by the message and its socket. Buffers are
+counted in bytes. Strings queued for the socket are counted in UTF-16 code
+units, both before and after the socket is assigned. For example, the string
+`'é'` counts as one code unit, while `Buffer.from('é')` counts as two bytes.
+
+When the message combines corked writes into a single HTTP chunk, it counts
+the chunk in encoded bytes, including the chunk framing, until it is flushed.
+The reported length can therefore change when the message is uncorked.
 
 ### `outgoingMessage.writableNeedDrain`
 
