@@ -341,6 +341,10 @@ class Win32SymbolDebuggingContext final : public NativeSymbolDebuggingContext {
     export_only_image_file_ = image != nullptr ? image + 1 : info.ImageName;
   }
 
+  // DbgHelp is single-threaded. Keep each session exclusive from
+  // SymInitialize through SymCleanup, including simultaneous Worker reports.
+  static inline Mutex dbghelp_mutex_;
+  Mutex::ScopedLock lock_{dbghelp_mutex_};
   HANDLE current_process_;
   // Set only when the image containing node's code has export-table symbols
   // alone.
