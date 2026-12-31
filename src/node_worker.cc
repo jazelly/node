@@ -578,19 +578,38 @@ void Worker::New(const FunctionCallbackInfo<Value>& args) {
     THROW_ERR_OPERATION_FAILED(env, "Failed to copy environment variables");
   }
 
-  if (args[1]->IsObject() || args[2]->IsArray()) {
+  bool reparse = false;
+#ifndef NODE_WITHOUT_NODE_OPTIONS
+  const auto parent_options = env->isolate_data()->options();
+  const auto node_options = env_vars->Get("NODE_OPTIONS");
+  // Keep the parent's parsed options when nothing changed. In particular,
+  // never discard inherited permissions by reparsing a modified environment.
+  reparse = args[1]->IsNull() && !args[2]->IsArray() &&
+            parent_options->node_options_env.has_value() &&
+            !env->permission()->enabled() &&
+            node_options.value_or("") != *parent_options->node_options_env;
+#endif
+
+  if (args[1]->IsObject() || args[2]->IsArray() || reparse) {
     per_isolate_opts.reset(new PerIsolateOptions());
+    std::unique_ptr<PerProcessOptions> per_process_opts;
 
     HandleEnvOptions(per_isolate_opts->per_env, [&env_vars](const char* name) {
       return env_vars->Get(name).value_or("");
     });
 
 #ifndef NODE_WITHOUT_NODE_OPTIONS
-    std::optional<std::string> node_options = env_vars->Get("NODE_OPTIONS");
-    if (node_options.has_value()) {
+    if (parent_options->node_options_env) {
+      per_isolate_opts->node_options_env = node_options.value_or("");
+    }
+    if (reparse) {
+      per_isolate_opts->config_file_options =
+          parent_options->config_file_options;
+    }
+    if (node_options || reparse) {
       std::vector<std::string> errors{};
       std::vector<std::string> env_argv =
-          ParseNodeOptionsEnvVar(node_options.value(), &errors);
+          ParseNodeOptionsEnvVar(node_options.value_or(""), &errors);
       // [0] is expected to be the program name, add dummy string.
       env_argv.insert(env_argv.begin(), "");
       std::vector<std::string> invalid_args{};
@@ -607,12 +626,23 @@ void Worker::New(const FunctionCallbackInfo<Value>& args) {
       // but a string comparison is good enough(TM) for the case where the
       // worker spawning code just wants to pass the parent configuration down
       // and does not intend to modify NODE_OPTIONS.
-      if (parent_node_options == node_options) {
+      if (reparse || parent_node_options == node_options) {
         // Creates a wrapper per-process option over the per_isolate_opts
         // to allow per-process options copied from the parent.
-        std::unique_ptr<PerProcessOptions> per_process_opts =
-            std::make_unique<PerProcessOptions>();
+        per_process_opts = std::make_unique<PerProcessOptions>();
         per_process_opts->per_isolate = per_isolate_opts;
+        // Apply config before NODE_OPTIONS and execArgv, without adding
+        // config flags to process.execArgv or replaying list options.
+        if (!per_isolate_opts->config_file_options.empty()) {
+          auto config = per_isolate_opts->config_file_options;
+          config.insert(config.begin(), "");
+          options_parser::Parse(&config,
+                                nullptr,
+                                &invalid_args,
+                                per_process_opts.get(),
+                                kDisallowedInEnvvar,
+                                &errors);
+        }
         options_parser::Parse(&env_argv,
                               nullptr,
                               &invalid_args,
@@ -628,9 +658,7 @@ void Worker::New(const FunctionCallbackInfo<Value>& args) {
                               &errors);
       }
 
-      if (!errors.empty() && args[1]->IsObject()) {
-        // Only fail for explicitly provided env, this protects from failures
-        // when NODE_OPTIONS from parent's env is used (which is the default).
+      if (!errors.empty() && (args[1]->IsObject() || reparse)) {
         Local<Value> error;
         if (!ToV8Value(env->context(), errors).ToLocal(&error)) return;
         Local<String> key =
@@ -669,14 +697,23 @@ void Worker::New(const FunctionCallbackInfo<Value>& args) {
 
     std::vector<std::string> invalid_args{};
     std::vector<std::string> errors{};
-    // Using invalid_args as the v8_args argument as it stores unknown
-    // options for the per isolate parser.
-    options_parser::Parse(&exec_argv,
-                          &exec_argv_out,
-                          &invalid_args,
-                          per_isolate_opts.get(),
-                          kDisallowedInEnvvar,
-                          &errors);
+    if (reparse) {
+      // Inherited process options may consume a separate argument, e.g.
+      // --title name. Parse them without applying them to the process.
+      options_parser::Parse(&exec_argv,
+                            &exec_argv_out,
+                            &invalid_args,
+                            per_process_opts.get(),
+                            kDisallowedInEnvvar,
+                            &errors);
+    } else {
+      options_parser::Parse(&exec_argv,
+                            &exec_argv_out,
+                            &invalid_args,
+                            per_isolate_opts.get(),
+                            kDisallowedInEnvvar,
+                            &errors);
+    }
 
     // All of the worker's option sources (the env options, NODE_OPTIONS and
     // execArgv) have now been parsed, so the benchmark options can be

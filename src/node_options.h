@@ -4,6 +4,7 @@
 #if defined(NODE_WANT_INTERNALS) && NODE_WANT_INTERNALS
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -355,6 +356,11 @@ class PerIsolateOptions : public Options {
   PerIsolateOptions(PerIsolateOptions&&) = default;
 
   std::shared_ptr<EnvironmentOptions> per_env{new EnvironmentOptions()};
+
+  // Inputs needed to reparse options when a Worker inherits a modified
+  // NODE_OPTIONS. An empty optional means environment options are disabled.
+  std::optional<std::string> node_options_env;
+  std::vector<std::string> config_file_options;
 
   std::string max_old_space_size_percentage;
   std::string max_old_space_size;

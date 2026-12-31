@@ -1075,6 +1075,8 @@ static ExitCode InitializeNodeWithArgsInternal(
       errors->emplace_back("The number of NODE_OPTIONS doesn't match "
                            "the number of flags in the config file");
     }
+    per_process::cli_options->per_isolate->config_file_options =
+        std::move(env_argv_from_config);
   }
 
   node_options = node_options_from_config + node_options_from_dotenv;
@@ -1097,6 +1099,17 @@ static ExitCode InitializeNodeWithArgsInternal(
     // NODE_OPTIONS environment variable is preferred over the file one.
     const bool node_options_from_env =
         credentials::SafeGetenv("NODE_OPTIONS", &node_options);
+    auto& options = *per_process::cli_options->per_isolate;
+    if (node_options_from_env) {
+      options.node_options_env = node_options;
+      // The real environment replaced the config and dotenv options.
+      options.config_file_options.clear();
+    } else if (!per_process::system_environment->Get("NODE_OPTIONS")) {
+      // AssignNodeOptionsIfAvailable prefixes the dotenv value with a space.
+      options.node_options_env = node_options_from_dotenv.empty()
+                                     ? ""
+                                     : node_options_from_dotenv.substr(1);
+    }
     if (node_options_from_env || !node_options.empty()) {
       std::vector<std::string> env_argv =
           ParseNodeOptionsEnvVar(node_options, errors);
@@ -1130,6 +1143,8 @@ static ExitCode InitializeNodeWithArgsInternal(
     // as the cli flags are expected to override the config file ones.
     std::vector<std::string> extra_argv =
         per_process::config_reader.GetNamespaceFlags();
+    auto& config = per_process::cli_options->per_isolate->config_file_options;
+    config.insert(config.end(), extra_argv.begin(), extra_argv.end());
     // [0] is expected to be the program name, fill it in from the real argv.
     extra_argv.insert(extra_argv.begin(), argv->at(0));
     // Parse the extra argv coming from the config file
