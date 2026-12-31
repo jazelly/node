@@ -222,20 +222,27 @@ added:
 
 > Stability: 1 - Experimental
 
-Disables the instance of `AsyncLocalStorage`. All subsequent calls
-to `asyncLocalStorage.getStore()` will return `undefined` until
-`asyncLocalStorage.run()` or `asyncLocalStorage.enterWith()` is called again.
+Clears the store for this instance in the current execution context.
+Callbacks that share this context see the instance's `defaultValue`, or
+`undefined` if none was specified. Other contexts can still hold the store.
+For example, a nested `run()` on another instance creates a separate context
+that retains the original store:
 
-When calling `asyncLocalStorage.disable()`, all current contexts linked to the
-instance will be exited.
+```js
+const a = new AsyncLocalStorage();
+const b = new AsyncLocalStorage();
 
-Calling `asyncLocalStorage.disable()` is required before the
-`asyncLocalStorage` can be garbage collected. This does not apply to stores
-provided by the `asyncLocalStorage`, as those objects are garbage collected
-along with the corresponding async resources.
+a.run(1, () => {
+  setImmediate(() => console.log(a.getStore())); // Prints: undefined
+  b.run(2, () => {
+    setImmediate(() => console.log(a.getStore())); // Prints: 1
+  });
+  a.disable();
+});
+```
 
-Use this method when the `asyncLocalStorage` is not in use anymore
-in the current process.
+To limit the lifetime of a store, prefer `run()` or `withScope()`. Use `exit()`
+to run a callback temporarily outside the current store.
 
 ### `asyncLocalStorage.getStore()`
 
@@ -250,7 +257,7 @@ added:
 Returns the current store.
 If called outside of an asynchronous context initialized by
 calling `asyncLocalStorage.run()` or `asyncLocalStorage.enterWith()`, it
-returns `undefined`.
+returns the configured `defaultValue`, or `undefined` if none was specified.
 
 ### `asyncLocalStorage.enterWith(store)`
 
