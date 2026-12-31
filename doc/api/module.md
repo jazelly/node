@@ -1435,7 +1435,8 @@ added:
 * Returns: {Object}
   * `enabled` {boolean} If the source maps support is enabled
   * `nodeModules` {boolean} If the support is enabled for files in `node_modules`.
-  * `generatedCode` {boolean} If the support is enabled for generated code from `eval` or `new Function`.
+  * `generatedCode` {boolean} If the support is enabled for generated code from
+    `eval`, `new Function`, or `node:vm`.
 
 This method returns whether the [Source Map v3][Source Map] support for stack
 traces is enabled.
@@ -1472,7 +1473,7 @@ added:
   * `nodeModules` {boolean} If enabling the support for files in
     `node_modules`. **Default:** `false`.
   * `generatedCode` {boolean} If enabling the support for generated code from
-    `eval` or `new Function`. **Default:** `false`.
+    `eval`, `new Function`, or `node:vm`. **Default:** `false`.
 
 This function enables or disables the [Source Map v3][Source Map] support for
 stack traces.
