@@ -257,7 +257,7 @@ WorkerThreadsTaskRunner::WorkerThreadsTaskRunner(
   ConditionVariable platform_workers_ready;
 
   Mutex::ScopedLock lock(platform_workers_mutex);
-  int pending_platform_workers = thread_pool_size;
+  int pending_platform_workers = 0;
 
   delayed_task_scheduler_ = std::make_unique<DelayedTaskScheduler>(
       &pending_worker_tasks_);
@@ -277,8 +277,11 @@ WorkerThreadsTaskRunner::WorkerThreadsTaskRunner(
     std::unique_ptr<uv_thread_t> t { new uv_thread_t() };
     if (uv_thread_create(t.get(), PlatformWorkerThread, worker_data.get()) !=
         0) {
+      // Without any workers, background tasks would never run.
+      CHECK_GT(pending_platform_workers, 0);
       break;
     }
+    pending_platform_workers++;
     worker_data.release();
     threads_.push_back(std::move(t));
     Mutex::ScopedLock running_lock(running_workers_mutex_);
