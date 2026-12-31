@@ -330,6 +330,14 @@ void AsyncWrap::AsyncReset(const FunctionCallbackInfo<Value>& args) {
   wrap->AsyncReset(resource, execution_async_id);
 }
 
+// An idle pooled handle no longer belongs to a request. Keep its async ID
+// and hooks intact until the next AsyncReset().
+static void ClearAsyncContextFrame(const FunctionCallbackInfo<Value>& args) {
+  AsyncWrap* wrap;
+  ASSIGN_OR_RETURN_UNWRAP(&wrap, args.This());
+  wrap->set_context_frame(Undefined(args.GetIsolate()));
+}
+
 // Useful for debugging async context propagation. Not intended for public use.
 void AsyncWrap::GetAsyncContextFrame(const FunctionCallbackInfo<Value>& args) {
   AsyncWrap* wrap;
@@ -387,6 +395,8 @@ Local<FunctionTemplate> AsyncWrap::GetConstructorTemplate(
         FIXED_ONE_BYTE_STRING(isolate_data->isolate(), "AsyncWrap"));
     SetProtoMethod(isolate, tmpl, "getAsyncId", AsyncWrap::GetAsyncId);
     SetProtoMethod(isolate, tmpl, "asyncReset", AsyncWrap::AsyncReset);
+    SetProtoMethod(
+        isolate, tmpl, "clearAsyncContextFrame", ClearAsyncContextFrame);
     SetProtoMethod(isolate,
                    tmpl,
                    "getAsyncContextFrameForDebuggingOnly",
@@ -524,6 +534,7 @@ void AsyncWrap::RegisterExternalReferences(
   registry->Register(RegisterDestroyHook);
   registry->Register(AsyncWrap::GetAsyncId);
   registry->Register(AsyncWrap::AsyncReset);
+  registry->Register(ClearAsyncContextFrame);
   registry->Register(AsyncWrap::GetAsyncContextFrame);
   registry->Register(AsyncWrap::GetProviderType);
 }
