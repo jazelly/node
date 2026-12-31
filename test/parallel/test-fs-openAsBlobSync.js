@@ -27,9 +27,9 @@ for (const type of [1, 0, false, null, NaN, {}]) {
   assert.throws(() => fs.openAsBlobSync(testfile, { type }), {
     code: 'ERR_INVALID_ARG_TYPE',
   });
-  assert.throws(() => fs.openAsBlob(testfile, { type }), {
+  assert.rejects(fs.openAsBlob(testfile, { type }), {
     code: 'ERR_INVALID_ARG_TYPE',
-  });
+  }).then(common.mustCall());
 }
 assert.throws(() => fs.openAsBlobSync(missing), {
   code: 'ENOENT',
