@@ -29,6 +29,8 @@
         ## default of Win. See INSTALL in openssl repo.
         'OPENSSLDIR="C:\\\\Program\\ Files\\\\Common\\ Files\\\\SSL"',
         'ENGINESDIR="NUL"',
+        # Select the system-preferred BCrypt RNG in rand_win.c.
+        '_WIN32_WINNT=0x0600',
         'OPENSSL_SYS_WIN32', 'WIN32_LEAN_AND_MEAN', 'L_ENDIAN',
         '_CRT_SECURE_NO_DEPRECATE', 'UNICODE', '_UNICODE',
       ],
