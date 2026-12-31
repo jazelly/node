@@ -5,7 +5,7 @@ const assert = require('assert');
 const vm = require('vm');
 
 // https://github.com/nodejs/node/issues/10223
-const ctx = vm.createContext();
+const ctx = vm.createContext({});
 
 // Define x with writable = false.
 vm.runInContext('Object.defineProperty(this, "x", { value: 42 })', ctx);

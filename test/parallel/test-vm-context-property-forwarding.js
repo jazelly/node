@@ -46,7 +46,7 @@ assert.strictEqual(ctx2[1], undefined);
 
 // https://github.com/nodejs/node/issues/33806
 {
-  const ctx = vm.createContext();
+  const ctx = vm.createContext({});
 
   Object.defineProperty(ctx, 'prop', {
     get() {

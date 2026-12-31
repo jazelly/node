@@ -5,7 +5,7 @@ require('../common');
 // Regression test for https://github.com/nodejs/node/issues/47798
 
 const vm = require('vm');
-const context = vm.createContext();
+const context = vm.createContext({});
 
 const contextGlobalThis = vm.runInContext('this', context);
 

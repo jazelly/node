@@ -9,7 +9,7 @@ const vm = require('vm');
 // Related to:
 // - https://github.com/nodejs/node/issues/45983
 
-const contextGlobal = vm.runInContext('this', vm.createContext());
+const contextGlobal = vm.runInContext('this', vm.createContext({}));
 
 function runAssertions(data, property, viaDefine, value1, value2, value3) {
   // Define the property for the first time

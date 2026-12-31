@@ -5,7 +5,7 @@ require('../common');
 const assert = require('assert');
 const vm = require('vm');
 
-const context = vm.createContext();
+const context = vm.createContext({});
 const res = vm.runInContext(`
   this.x = 'prop';
   delete this.x;

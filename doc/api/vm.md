@@ -196,7 +196,7 @@ changes:
     description: The `breakOnSigint` option is supported now.
 -->
 
-* `contextifiedObject` {Object} A [contextified][] object as returned by the
+* `contextifiedObject` {Object} A context returned by the
   `vm.createContext()` method.
 * `options` {Object}
   * `displayErrors` {boolean} When `true`, if an [`Error`][] occurs
@@ -267,6 +267,8 @@ overhead.
 <!-- YAML
 added: v0.3.1
 changes:
+  - version: REPLACEME
+    description: The default `contextObject` is now `vm.constants.DONT_CONTEXTIFY`.
   - version:
     - v22.8.0
     - v20.18.0
@@ -285,7 +287,7 @@ changes:
 
 * `contextObject` {Object|vm.constants.DONT\_CONTEXTIFY|undefined}
   Either [`vm.constants.DONT_CONTEXTIFY`][] or an object that will be [contextified][].
-  If `undefined`, an empty contextified object will be created for backwards compatibility.
+  **Default:** `vm.constants.DONT_CONTEXTIFY`.
 * `options` {Object}
   * `displayErrors` {boolean} When `true`, if an [`Error`][] occurs
     while compiling the `code`, the line of code causing the error is attached
@@ -319,13 +321,12 @@ changes:
     `breakOnSigint` scopes in that case.
 * Returns: {any} the result of the very last statement executed in the script.
 
-This method is a shortcut to `script.runInContext(vm.createContext(options), options)`.
-It does several things at once:
+This method combines [`vm.createContext()`][] and [`script.runInContext()`][] in one call.
 
 1. Creates a new context.
 2. If `contextObject` is an object, [contextifies][contextified] it with the new context.
-   If  `contextObject` is undefined, creates a new object and [contextifies][contextified] it.
-   If `contextObject` is [`vm.constants.DONT_CONTEXTIFY`][], don't [contextify][contextified] anything.
+   If `contextObject` is omitted, `undefined`, or [`vm.constants.DONT_CONTEXTIFY`][],
+   uses the new context's ordinary global object.
 3. Runs the compiled code contained by the `vm.Script` object within the created context. The code
    does not have access to the scope in which this method is called.
 4. Returns the result.
@@ -886,7 +887,7 @@ changes:
     `TypedArray`, or `DataView` with V8's code cache data for the supplied
     source. The `code` must be the same as the module from which this
     `cachedData` was created.
-  * `context` {Object} The [contextified][] object as returned by the
+  * `context` {Object} The context returned by the
     `vm.createContext()` method, to compile and evaluate this `Module` in.
     If no context is specified, the module is evaluated in the current
     execution context.
@@ -1256,7 +1257,7 @@ added:
   * `identifier` {string} String used in stack traces.
     **Default:** `'vm:module(i)'` where `i` is a context-specific ascending
     index.
-  * `context` {Object} The [contextified][] object as returned by the
+  * `context` {Object} The context returned by the
     `vm.createContext()` method, to compile and evaluate this `Module` in.
 
 Creates a new `SyntheticModule` instance.
@@ -1379,8 +1380,8 @@ changes:
     with the same `code` and `params`.
   * `produceCachedData` {boolean} Specifies whether to produce new cache data.
     **Default:** `false`.
-  * `parsingContext` {Object} The [contextified][] object in which the said
-    function should be compiled in.
+  * `parsingContext` {Object} The context returned by [`vm.createContext()`][]
+    in which to compile the function.
   * `contextExtensions` {Object\[]} An array containing a collection of context
     extensions (objects wrapping the current scope) to be applied while
     compiling. **Default:** `[]`.
@@ -1431,6 +1432,8 @@ For detailed information, see
 <!-- YAML
 added: v0.3.1
 changes:
+  - version: REPLACEME
+    description: The default `contextObject` is now `vm.constants.DONT_CONTEXTIFY`.
   - version:
     - v22.8.0
     - v20.18.0
@@ -1460,7 +1463,7 @@ changes:
 
 * `contextObject` {Object|vm.constants.DONT\_CONTEXTIFY|undefined}
   Either [`vm.constants.DONT_CONTEXTIFY`][] or an object that will be [contextified][].
-  If `undefined`, an empty contextified object will be created for backwards compatibility.
+  **Default:** `vm.constants.DONT_CONTEXTIFY`.
 * `options` {Object}
   * `name` {string} Human-readable name of the newly created context.
     **Default:** `'VM Context i'`, where `i` is an ascending numerical index of
@@ -1488,7 +1491,7 @@ changes:
     part of the experimental modules API. We do not recommend using it in a
     production environment. For detailed information, see
     [Support of dynamic `import()` in compilation APIs][].
-* Returns: {Object} contextified object.
+* Returns: {Object} The supplied object or the global object of the new context.
 
 If the given `contextObject` is an object, the `vm.createContext()` method will [prepare that
 object][contextified] and return a reference to it so that it can be used in
@@ -1532,13 +1535,10 @@ console.log(global.globalVar);
 // Prints: 3
 ```
 
-If `contextObject` is omitted (or passed explicitly as `undefined`), a new,
-empty [contextified][] object will be returned.
-
-When the global object in the newly created context is [contextified][], it has some quirks
-compared to ordinary global objects. For example, it cannot be frozen. To create a context
-without the contextifying quirks, pass [`vm.constants.DONT_CONTEXTIFY`][] as the `contextObject`
-argument. See the documentation of [`vm.constants.DONT_CONTEXTIFY`][] for details.
+If `contextObject` is omitted, `undefined`, or [`vm.constants.DONT_CONTEXTIFY`][],
+the method returns the new context's `globalThis`. Its built-in objects are
+accessible from outside the context, and the global object can be frozen.
+Pass `{}` to obtain an empty [contextified][] object instead.
 
 The `vm.createContext()` method is primarily useful for creating a single
 context that can be used to run multiple scripts. For instance, if emulating a
@@ -1558,9 +1558,8 @@ added: v0.11.7
 * `object` {Object}
 * Returns: {boolean}
 
-Returns `true` if the given `object` object has been [contextified][] using
-[`vm.createContext()`][], or if it's the global object of a context created
-using [`vm.constants.DONT_CONTEXTIFY`][].
+Returns `true` if `object` is a [contextified][] object or an ordinary
+global object returned by [`vm.createContext()`][].
 
 ## `vm.measureMemory([options])`
 
@@ -1679,8 +1678,8 @@ changes:
 -->
 
 * `code` {string} The JavaScript code to compile and run.
-* `contextifiedObject` {Object} The [contextified][] object that will be used
-  as the `global` when the `code` is compiled and run.
+* `contextifiedObject` {Object} The context returned by [`vm.createContext()`][]
+  in which to compile and run `code`.
 * `options` {Object|string}
   * `filename` {string} Specifies the filename used in stack traces produced
     by this script. **Default:** `'evalmachine.<anonymous>'`.
@@ -1712,8 +1711,7 @@ changes:
 
 The `vm.runInContext()` method compiles `code`, runs it within the context of
 the `contextifiedObject`, then returns the result. Running code does not have
-access to the local scope. The `contextifiedObject` object _must_ have been
-previously [contextified][] using the [`vm.createContext()`][] method.
+access to the local scope.
 
 If `options` is a string, then it specifies the filename.
 
@@ -1751,6 +1749,8 @@ console.log(contextObject);
 <!-- YAML
 added: v0.3.1
 changes:
+  - version: REPLACEME
+    description: The default `contextObject` is now `vm.constants.DONT_CONTEXTIFY`.
   - version:
     - v22.8.0
     - v20.18.0
@@ -1782,7 +1782,7 @@ changes:
 * `code` {string} The JavaScript code to compile and run.
 * `contextObject` {Object|vm.constants.DONT\_CONTEXTIFY|undefined}
   Either [`vm.constants.DONT_CONTEXTIFY`][] or an object that will be [contextified][].
-  If `undefined`, an empty contextified object will be created for backwards compatibility.
+  **Default:** `vm.constants.DONT_CONTEXTIFY`.
 * `options` {Object|string}
   * `filename` {string} Specifies the filename used in stack traces produced
     by this script. **Default:** `'evalmachine.<anonymous>'`.
@@ -1832,16 +1832,15 @@ changes:
     `breakOnSigint` scopes in that case.
 * Returns: {any} the result of the very last statement executed in the script.
 
-This method is a shortcut to
-`(new vm.Script(code, options)).runInContext(vm.createContext(options), options)`.
+This method combines [`vm.createContext()`][] and [`vm.runInContext()`][] in one call.
 If `options` is a string, then it specifies the filename.
 
 It does several things at once:
 
 1. Creates a new context.
 2. If `contextObject` is an object, [contextifies][contextified] it with the new context.
-   If `contextObject` is undefined, creates a new object and [contextifies][contextified] it.
-   If `contextObject` is [`vm.constants.DONT_CONTEXTIFY`][], don't [contextify][contextified] anything.
+   If `contextObject` is omitted, `undefined`, or [`vm.constants.DONT_CONTEXTIFY`][],
+   uses the new context's ordinary global object.
 3. Compiles the code as a `vm.Script`
 4. Runs the compiled code within the created context. The code does not have access to the scope in
    which this method is called.
@@ -2053,9 +2052,8 @@ According to the [V8 Embedder's Guide][]:
 > specify the context in which you want any JavaScript code to be run.
 
 When the method `vm.createContext()` is called with an object, the `contextObject` argument
-will be used to wrap the global object of a new instance of a V8 Context
-(if `contextObject` is `undefined`, a new object will be created from the current context
-before its contextified). This V8 Context provides the `code` run using the `node:vm`
+will be used to wrap the global object of a new instance of a V8 Context.
+This V8 Context provides the `code` run using the `node:vm`
 module's methods with an isolated global environment within which it can operate.
 The process of creating the V8 Context and associating it with the `contextObject`
 in the outer context is what this document refers to as "contextifying" the object.
@@ -2067,8 +2065,8 @@ in the outer context.
 ```mjs
 import { createContext, runInContext } from 'node:vm';
 
-// An undefined `contextObject` option makes the global object contextified.
-const context = createContext();
+// Passing an object contextifies it.
+const context = createContext({});
 console.log(runInContext('globalThis', context) === context);  // false
 // A contextified global object cannot be frozen.
 try {
@@ -2082,8 +2080,8 @@ console.log(runInContext('globalThis.foo = 1; foo;', context));  // 1
 ```cjs
 const { createContext, runInContext } = require('node:vm');
 
-// An undefined `contextObject` option makes the global object contextified.
-const context = createContext();
+// Passing an object contextifies it.
+const context = createContext({});
 console.log(runInContext('globalThis', context) === context);  // false
 // A contextified global object cannot be frozen.
 try {
@@ -2094,9 +2092,8 @@ try {
 console.log(runInContext('globalThis.foo = 1; foo;', context));  // 1
 ```
 
-To create a context with an ordinary global object and get access to a global proxy in
-the outer context with fewer quirks, specify `vm.constants.DONT_CONTEXTIFY` as the
-`contextObject` argument.
+For an ordinary global object, omit the `contextObject` argument or pass
+`vm.constants.DONT_CONTEXTIFY`.
 
 ### `vm.constants.DONT_CONTEXTIFY`
 
