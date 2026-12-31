@@ -531,6 +531,25 @@ of `asyncLocalStorage.getStore()` after the calls you suspect are responsible
 for the loss. When the code logs `undefined`, the last callback called is
 probably responsible for the context loss.
 
+Registering a listener inside `run()` does not bind it to the current store.
+For example, an HTTP request's `'data'` and `'end'` listeners run in the
+context that emits the event. The HTTP parser may receive more data after
+`run()` returns. Use `AsyncLocalStorage.bind()` inside `run()` to capture
+the store for the listener:
+
+```js
+const storage = new AsyncLocalStorage();
+
+function handleRequest(req, res) {
+  storage.run({ url: req.url }, () => {
+    req.on('end', AsyncLocalStorage.bind(() => {
+      res.end(storage.getStore().url);
+    }));
+    req.resume();
+  });
+}
+```
+
 ## Class: `RunScope`
 
 <!-- YAML
